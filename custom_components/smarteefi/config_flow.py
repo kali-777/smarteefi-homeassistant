@@ -18,19 +18,19 @@ class SmarteefiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input=None):
         """Prompt user to enter apitoken."""
-        errors = {}  # Reinitialize errors dictionary
+        errors = {}
 
         # Get correct integration path
-        INTEGRATION_PATH = self.hass.config.path(f"custom_components/smarteefi")
-    
+        INTEGRATION_PATH = self.hass.config.path("custom_components/smarteefi")
+
         # Full path to HACLI binary
-        if(OS=='win'):
-            HACLI = os.path.join(INTEGRATION_PATH, f"hacli-{OS}-{ARCH}", f"smarteefi-ha-cli.exe")
+        if OS == 'win':
+            HACLI = os.path.join(INTEGRATION_PATH, f"hacli-{OS}-{ARCH}", "smarteefi-ha-cli.exe")
         else:
-            HACLI = os.path.join(INTEGRATION_PATH, f"hacli-{OS}-{ARCH}", f"smarteefi-ha-cli")
-    
+            HACLI = os.path.join(INTEGRATION_PATH, f"hacli-{OS}-{ARCH}", "smarteefi-ha-cli")
+
         self.set_executable_permissions(HACLI)
-        _LOGGER.debug(f"Using HACLI path: {HACLI}")            
+        _LOGGER.debug(f"Using HACLI path: {HACLI}")
 
         if user_input is not None:
             apitoken = user_input["apitoken"]
@@ -41,12 +41,11 @@ class SmarteefiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.error(f"Validation Result: {validation_result}")
                 myerror = validation_result.get("error_desc", "invalid_token")
                 _LOGGER.error(f"API token validation failed myerror: {myerror}")
-                errors["base"] = validation_result.get("error_desc", "invalid_token")  # Update errors with new error
+                errors["base"] = validation_result.get("error_desc", "invalid_token")
                 _LOGGER.error(f"API token validation failed: {errors['base']}")
             else:
-                # Store apitoken and set network_interface, ip_address, and netmask to empty strings
                 return self.async_create_entry(
-                    title=DOMAIN, 
+                    title=DOMAIN,
                     data={
                         "apitoken": apitoken,
                         "network_interface": "",
@@ -61,9 +60,9 @@ class SmarteefiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({
                 vol.Required("apitoken"): str,
             }),
-            errors=errors,  # Pass the updated errors dictionary
+            errors=errors,
         )
-    
+
     def set_executable_permissions(self, file_path: str) -> None:
         """Set executable permissions on the specified file."""
         if os.path.exists(file_path):
@@ -72,8 +71,7 @@ class SmarteefiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Add execute permission for owner, group, and others (equivalent to chmod +x)
             os.chmod(file_path, current_perms | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         else:
-            # Log an error if the file isn’t found (optional, requires hass.logger)
-            _LOGGER(f"CLI not found at {file_path}")
+            _LOGGER.error(f"CLI not found at {file_path}")
 
     async def _validate_api_token(self, apitoken):
         """Validate the API token by making a POST request to the cloud API."""
@@ -103,34 +101,30 @@ class SmarteefiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry):
         """Return the options flow handler."""
-        return SmarteefiOptionsFlowHandler(config_entry)
+        return SmarteefiOptionsFlowHandler()
 
 
 class SmarteefiOptionsFlowHandler(config_entries.OptionsFlow):
     """Handle options flow for editing apitoken."""
 
-    def __init__(self, config_entry):
-        """Initialize options flow."""
-        self.config_entry = config_entry
-
     async def async_step_init(self, user_input=None):
         """Allow user to update apitoken."""
-        errors = {}  # Reinitialize errors dictionary
+        errors = {}
 
         if user_input is not None:
             # Validate the API token
             validation_result = await self._validate_api_token(user_input["apitoken"])
             if validation_result.get("result") != "success":
-                errors["base"] = validation_result.get("error_desc", "invalid_token")  # Update errors with new error
+                errors["base"] = validation_result.get("error_desc", "invalid_token")
             else:
                 # Update config entry with new data
                 return self.async_create_entry(
                     title="",
                     data={
                         "apitoken": user_input["apitoken"],
-                        "network_interface": self.config_entry.data["network_interface"],
-                        "ip_address": self.config_entry.data["ip_address"],
-                        "netmask": self.config_entry.data["netmask"],
+                        "network_interface": self.config_entry.data.get("network_interface", ""),
+                        "ip_address": self.config_entry.data.get("ip_address", ""),
+                        "netmask": self.config_entry.data.get("netmask", ""),
                     },
                 )
 
@@ -138,9 +132,9 @@ class SmarteefiOptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Required("apitoken", default=self.config_entry.data["apitoken"]): str,
+                vol.Required("apitoken", default=self.config_entry.data.get("apitoken", "")): str,
             }),
-            errors=errors,  # Pass the updated errors dictionary
+            errors=errors,
         )
 
     async def _validate_api_token(self, apitoken):
@@ -166,4 +160,3 @@ class SmarteefiOptionsFlowHandler(config_entries.OptionsFlow):
         except Exception as e:
             _LOGGER.error(f"Exception occurred while validating API token: {e}")
             return {"result": "error", "error_desc": str(e)}
-        
